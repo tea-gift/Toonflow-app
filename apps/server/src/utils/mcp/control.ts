@@ -37,13 +37,20 @@ function allowedHost(req: Request) {
   return req.res?.locals.multiTenantWeb === true || isMobileLinkRequest(req) || !getRuntimePlatform().requiresLocalHost || ["localhost", "127.0.0.1", "[::1]"].includes(req.hostname);
 }
 
+// ACT: 反向代理/边缘网关改写 Host 的部署（如 InstaBox 公网转发）下，浏览器 Origin 与服务端收到的 Host 不一致；
+// 用环境变量 TOONFLOW_TRUSTED_ORIGINS（逗号分隔的主机名，如 3000-xxx.instabox.tech）白名单放行可信来源。
+function trustedOriginHosts() {
+  return new Set((process.env.TOONFLOW_TRUSTED_ORIGINS ?? "").split(",").map((item) => item.trim().toLowerCase()).filter(Boolean));
+}
+
 export function getAppOrigin(req: Request) {
   const source = req.get("origin") ?? req.get("referer");
   if (!source || !allowedHost(req)) throw Object.assign(new Error("只允许 Toonflow 页面访问控制连接"), { status: 403 });
   let url: URL;
   try { url = new URL(source); }
   catch { throw Object.assign(new Error("页面来源无效"), { status: 403 }); }
-  if (!["http:", "https:"].includes(url.protocol) || url.host !== req.get("host")) throw Object.assign(new Error("页面来源与服务地址不一致"), { status: 403 });
+  if (!["http:", "https:"].includes(url.protocol)) throw Object.assign(new Error("页面来源无效"), { status: 403 });
+  if (url.host !== req.get("host") && !trustedOriginHosts().has(url.host.toLowerCase())) throw Object.assign(new Error("页面来源与服务地址不一致"), { status: 403 });
   return url.origin;
 }
 
