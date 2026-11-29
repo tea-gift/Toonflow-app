@@ -2,10 +2,14 @@ name: Docker image
 
 on:
   push:
-    branches: [master]
+    branches: [master, dev/trusted-origin]
     paths:
       - 'Dockerfile'
       - '.github/workflows/docker.yml'
+      - 'apps/server/**'
+      - 'packages/**'
+      - 'package.json'
+      - 'bun.lock'
   workflow_dispatch:
 
 permissions:
